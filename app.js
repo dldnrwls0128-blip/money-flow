@@ -524,39 +524,81 @@ function condTable(x, th) {
     <div class="meta">200일선: KODEX 200은 ETF 종가, 나스닥은 나스닥100 지수(${esc(A.nq.ma_src || '')}) 기준 · 시장 폭 ${br == null ? '<b>자료 없음</b>' : `<b>${br}%</b>`} (기준 ${th}%, KODEX 200을 고를 때만 필요)</div>
     ${conds ? `<div class="meta" style="margin-top:6px">1등(${esc(SIGN[x.best] || '')})이 사려면:</div><ul class="why chk">${conds}</ul>` : ''}`;
 }
+const PLAIN = { k200: ['KODEX 200', '069500', '한국'], nq: ['TIGER 미국나스닥100', '133690', '미국'], bond: ['단기채 (쉬는 중)', '214980 KODEX 단기채권PLUS', '쉬기'] };
+const dd = d => d8(d).replace('(', ' (');
+function whyHold(x) {   // 지금 들고 있는 이유 한 문장
+  if (!x || !x.assets) return '자료를 아직 못 받았어요.';
+  const A = x.assets, w = x.best, W = PLAIN[w] ? PLAIN[w][2] : '', bs = A.bond.score, c = x.conds || [];
+  if (x.pick === 'k200' || x.pick === 'nq') return `${dd(x.date)} 확인 때 ${W}이 더 잘 오르고 있었고, 오름세였어요${x.pick === 'k200' ? ' (시장 전체도 같이 올랐어요)' : ''}. 그래서 ${PLAIN[x.pick][0]}에 올라탔어요.`;
+  if (x.pick !== 'bond') return '자료가 모자라 판단을 미뤘어요.';
+  const bad = [];
+  if (A[w].score <= bs) bad.push('한국·미국 모두 쉬는 것(단기채)보다 덜 올랐어요');
+  if (A[w].above === false) bad.push(`더 나았던 ${W}도 200일 평균선 아래(내림세)였어요`);
+  if (w === 'k200' && c[2] && c[2][1] === false) bad.push(`한국 시장 전체에서 오르는 종목이 ${x.breadth}%뿐이었어요`);
+  return `${dd(x.date)} 확인 때 ${bad.join(', ') || '조건이 안 맞았어요'}. 그래서 쉬는 중이에요.`;
+}
+function scoreBars(x) {
+  const A = x.assets, vals = ['k200', 'nq', 'bond'].map(k => A[k].score ?? 0), mx = Math.max(5, ...vals.map(Math.abs));
+  return ['k200', 'nq', 'bond'].map(k => { const v = A[k].score, wv = Math.abs(v ?? 0) / mx * 50, win = x.best === k;
+    return `<div class="sbar${win ? ' win' : ''}"><div class="sbl">${k === 'bond' ? '쉬기(단기채)' : PLAIN[k][2] + ' · ' + PLAIN[k][0]}${win ? ' <span class="crown">더 잘 오름</span>' : ''}</div>
+      <div class="sbt"><span class="zero"></span><i class="${v >= 0 ? 'p' : 'n'}" style="${v >= 0 ? 'left:50%' : 'right:50%'};width:${wv}%"></i></div><b class="${cls(v)}">${f1(v)}</b></div>`; }).join('');
+}
+function qcard(n, title, ok, body, na) {
+  const mark = na ? '<span class="qm na">—</span>' : ok === true ? '<span class="qm ok">✅</span>' : ok === false ? '<span class="qm no">❌</span>' : '<span class="qm na">?</span>';
+  return `<div class="card qcard${na ? ' na' : ''}"><div class="qh">${mark}<div><div class="qn">질문 ${n}</div><b class="qt">${title}</b></div></div>${body}</div>`;
+}
 function viewSig() {
   const S = SIG;
   if (!S && SIG_TRIED) return '<div class="card">신호 데이터를 아직 못 불러왔어요. 잠시 뒤 새로고침해 주세요.</div>' + discLine();
   if (!S) { loadSig().then(() => { if (TAB === 'sig') render(); }); return '<div class="card">신호를 불러오는 중이에요…</div>' + discLine(); }
   const H = S.holding || {}, P = S.preview || {}, C = S.check || {}, B = S.backtest || {}, th = S.br_th || 45;
-  const cls3 = p => p === 'bond' ? 'wait' : p ? 'on' : '';
-  const same = H.pick === P.pick;
-  return installCard() + `<div class="card lhead"><div class="row"><b>지금 들고 있을 것</b><span class="meta">기준 v3.0 · 월 1회</span></div>
-      <div class="lbig"><span class="lstat ${cls3(H.pick)}">${esc(pickTxt(H.pick))}</span></div>
-      <div class="meta">마지막 점검 <b>${d8(C.last)}</b> 장 마감 → <b>${d8(C.trade_from)}</b> 시가부터 이 상태 유지</div>
-      <div class="nextchk">다음 점검 <b>${d8(C.next)}</b> 장 마감 → <b>${d8(C.next_trade)}</b> 시가에 매매 ${C.is_check_day ? '<span class="tag t-on">오늘 점검일</span>' : ''}</div></div>
-    <h2>오늘 종가 기준 미리보기 (${d8(P.date)})</h2>
-    <div class="card"><div class="row"><b>오늘 판단한다면</b><span class="lstat ${cls3(P.pick)}">${esc(pickTxt(P.pick))}</span></div>
-      <div class="meta hint">매매는 월말 점검일에만 해요. ${same ? '지금 상태와 같아요.' : '점검일까지 이대로면 바뀌어요 — 미리 사고팔지는 않아요.'}</div>
-      ${condTable(P, th)}</div>
-    <h2>지난 점검(${d8(C.last)}) 근거</h2><div class="card">${condTable(H, th)}</div>
-    <h2>규칙 (하나뿐)</h2><div class="card"><ol class="why chk">
-      <li>매월 <b>마지막 거래일 종가</b>에 확인하고, <b>다음 거래일 시가</b>에 매매해요.</li>
-      <li>점수 = 1·3·6·12개월 수익률 평균. <b>KODEX 200(069500)</b>과 <b>TIGER 미국나스닥100(133690)</b> 중 점수가 높은 쪽 하나만 봐요.</li>
-      <li>그 1등을 <b>100%</b> 사려면 셋 다 맞아야 해요: ① 점수가 단기채(KODEX 단기채권PLUS 214980)보다 높음 ② 200일선 위(KODEX 200은 ETF, 나스닥은 나스닥100 지수) ③ KODEX 200이면 시장 폭 ${th}% 이상.</li>
-      <li>하나라도 안 맞으면 <b>단기채 100%</b>로 기다려요. 손절·익절·종목 고르기는 없어요.</li>
-      <li>주문은 직접 해요. 앱은 주문하지 않아요. 시가 부근 지정가로 나눠 넣으면 충분해요.</li></ol></div>
-    <h2>과거 시험 결과</h2><div class="card"><table class="stbl"><thead><tr><th></th><th>연 수익률</th><th>최대 낙폭</th><th>2022~ 검증</th></tr></thead><tbody>
-      <tr class="best"><td><b>이 기준</b></td><td><b>${B.cagr}%</b></td><td>${B.mdd}%</td><td>${B.oos}%</td></tr>
-      <tr><td>KODEX 200 그냥 보유</td><td>${B.k200_cagr}%</td><td>${B.k200_mdd}%</td><td>16.5%</td></tr></tbody></table>
-      <div class="meta">${esc(B.period || '')} · 1,000만원 → 약 ${fmt(B.final_man)}만원 · 매매 연 ${B.trades}회 안팎 · 비용 왕복 0.15% 반영 · 종가 신호 → 다음날 시가 체결 · 2014~2021 학습 ${B.train}%</div>
-      <ul class="why"><li><b>과거 결과일 뿐</b>이에요. 2014~2026년엔 미국 기술주와 2025~26년 코스피가 유난히 강했어요. 앞으로는 이보다 낮게 기대하세요.</li>
-      <li>단기채로 기다리는 몇 달은 수익이 거의 없고, 신호가 늦어 고점에서 −25% 넘게 빠질 수도 있어요.</li></ul></div>
-    <h2>세금</h2><div class="card"><ul class="why"><li>KODEX 200 같은 국내 주식형 ETF는 매매차익 비과세예요.</li>
-      <li>TIGER 미국나스닥100 같은 <b>국내 상장 해외 ETF</b>는 매매차익·분배금에 <b>15.4%</b>(배당소득세)가 붙고 금융소득종합과세에 합산돼요.</li>
-      <li>1년에 몇 번 갈아타니 <b>ISA·연금저축 계좌</b>에서 하면 세금이 훨씬 유리해요.</li></ul></div>
-    <div class="meta hint">데이터: 네이버 금융 일봉(수정주가), 나스닥100 지수 Yahoo Finance, 시장 폭은 유동성 종목 중 60일선 위 비율 · 계산 ${kst(S.made)}${(S.errors || []).length ? ` · 일부 자료 못 받음 ${S.errors.length}건` : ''}</div>
-    ${discLine()}`;
+  const hp = PLAIN[H.pick] || ['판단 보류', '', ''];
+  const tone = H.pick === 'bond' ? 'rest' : H.pick ? 'ride' : '';
+  const change = P.pick && H.pick && P.pick !== H.pick;
+  const todo = C.is_check_day
+    ? `<b>오늘이 확인 날이에요.</b> 장 마감 뒤 결과가 바뀌면 <b>${dd(C.next_trade)} 아침</b>에 갈아타요.`
+    : change ? `다음 확인: <b>${dd(C.next)} 장 마감</b> → 바뀌면 <b>${dd(C.next_trade)} 아침</b>에 갈아타기<div class="todo2">⚠️ 지금 흐름이면 <b>${esc(PLAIN[P.pick][0])}</b>(으)로 바뀔 수 있어요. 미리 움직이지 말고 확인 날까지 기다려요.</div>`
+    : `<b>이번 달은 아무것도 안 해도 돼요.</b><div class="todo2">다음 확인: <b>${dd(C.next)} 장 마감</b> → 바뀌면 <b>${dd(C.next_trade)} 아침</b>에 갈아타기</div>`;
+  const A = P.assets || {}, w = P.best, bs = A.bond ? A.bond.score : null;
+  const q1ok = w && A[w] && bs != null ? A[w].score > bs : null;
+  const q1 = qcard(1, '누가 더 잘 오르고 있나?', q1ok, `${A.k200 ? scoreBars(P) : ''}
+    <div class="qa">${w ? `<b>${PLAIN[w][2]}</b>이 더 잘 오르고 있어요. ` : ''}${q1ok === true ? '쉬는 것(단기채)보다도 나아요 → 통과.' : q1ok === false ? '그런데 쉬는 것(단기채)보다 못해요 → 쉬기.' : ''}</div>
+    <div class="meta">점수 = 최근 1·3·6·12개월 수익률의 평균</div>`);
+  const aw = w ? A[w] : null, dist = aw && aw.ma200 ? (aw.ma_px / aw.ma200 - 1) * 100 : null;
+  const q2 = qcard(2, `${w ? PLAIN[w][2] : '그쪽'}이 오름세인가?`, aw ? aw.above : null, aw ? `<div class="qbig ${aw.above ? 'up' : 'dn'}">200일 평균선보다 ${dist == null ? '–' : (dist >= 0 ? '+' : '') + dist.toFixed(1) + '%'} ${aw.above ? '위' : '아래'}</div>
+    <div class="qa">${aw.above ? '긴 흐름이 위를 향하고 있어요 → 통과.' : '긴 흐름이 아래로 꺾여 있어요 → 쉬기.'}</div>
+    <div class="meta">${w === 'nq' ? '미국은 나스닥100 지수로 봐요' : 'KODEX 200 가격으로 봐요'} · 다른 쪽(${w === 'k200' ? '미국' : '한국'}): ${A[w === 'k200' ? 'nq' : 'k200'] && A[w === 'k200' ? 'nq' : 'k200'].above ? '위' : '아래'}</div>` : '<div class="meta">자료 없음</div>');
+  const brT = P.breadth, br = brT ?? H.breadth, brD = brT == null && H.breadth != null ? ` (지난 확인 ${dd(H.date)} 값)` : '', kor = w === 'k200';
+  const q3 = qcard(3, '(한국일 때) 시장 전체가 같이 오르나?', kor ? (br == null ? null : br >= th) : null,
+    `<div class="bg2"><i style="width:${Math.min(100, br || 0)}%" class="${br >= th ? 'on' : 'off'}"></i><b style="left:${th}%"></b><span style="left:${th}%">${th}%</span></div>
+     <div class="qa">오르는 종목 비율 <b>${br == null ? '–' : br + '%'}</b>${brD} ${br == null ? '' : br >= th ? `(기준 ${th}% 넘음)` : `(기준 ${th}%에 못 미침)`}</div>
+     ${kor ? '' : '<div class="meta"><b>n/a</b> · 미국 선택 시 해당 없음 (한국을 고를 때만 봐요)</div>'}`, !kor);
+  const ok3 = q1ok === true && aw && aw.above === true && (!kor || br >= th);
+  const verdict = `<div class="verdict ${ok3 ? 'ride' : 'rest'}">${ok3 ? `세 질문 모두 통과 → <b>${PLAIN[w][0]}</b>에 올라타는 쪽이에요` : '하나라도 ❌ → <b>쉬기(단기채)</b> 쪽이에요'}<div class="meta">${dd(P.date)} 종가 기준 미리보기 · 실제로 바꾸는 건 월말 확인 날만</div></div>`;
+  const gloss = `<details class="card fold2"><summary>📖 용어 풀이</summary><ul class="why">
+    <li><b>점수</b>: 최근 1·3·6·12개월 동안 얼마나 올랐는지 평균 낸 값이에요. 높을수록 잘 달리는 중.</li>
+    <li><b>200일 평균선</b>: 최근 200거래일(약 10개월) 평균 가격이에요. 가격이 이 선 위면 오름세, 아래면 내림세로 봐요.</li>
+    <li><b>단기채 (쉬기)</b>: 만기가 짧은 채권 ETF(KODEX 단기채권PLUS 214980)예요. 거의 안 흔들리고 예금처럼 조금씩 이자가 붙어요.</li>
+    <li><b>시장 전체 오름 비율</b>: 거래가 활발한 한국 종목 중 60일 평균선 위에 있는 종목 비율이에요. 45%가 넘어야 한국 시장 전체가 같이 오른다고 봐요.</li></ul></details>`;
+  const hist = `<details class="card fold2"><summary>📊 과거로 시험해 보면 (백테스트)</summary>
+    <div class="bt3"><div><span class="meta">연 평균</span><b class="up">${B.cagr}%</b></div><div><span class="meta">최대 낙폭</span><b class="dn">${B.mdd}%</b></div><div><span class="meta">매매</span><b>연 약 ${Math.round(B.trades)}회</b></div></div>
+    <div class="meta">${esc(B.period || '')} 과거 자료로 계산한 <b>백테스트</b>예요. 1,000만원 → 약 ${fmt(B.final_man)}만원 · 같은 기간 KODEX 200만 들고 있었다면 연 ${B.k200_cagr}%, 최대 낙폭 ${B.k200_mdd}% · 2022년 이후만 따로 보면 연 ${B.oos}%.</div>
+    <ul class="why"><li>과거 결과가 미래를 보장하지 않아요. 앞으로는 이보다 낮게 기대하세요.</li><li>쉬는 달에는 수익이 거의 없고, 신호가 늦어 −25% 넘게 빠질 때도 있었어요.</li>
+    <li>세금: TIGER 미국나스닥100 같은 국내 상장 해외 ETF는 차익에 15.4%. ISA·연금저축 계좌가 유리해요. KODEX 200은 차익 비과세.</li></ul></details>`;
+  const detail = `<details class="card fold2"><summary>🔍 자세히 (숫자 표·규칙 원문)</summary>
+    <div class="meta" style="margin:6px 0">오늘 종가(${dd(P.date)}) 기준</div>${condTable(P, th)}
+    <div class="meta" style="margin:12px 0 6px">지난 확인(${dd(C.last)}) 기준 → ${dd(C.trade_from)}부터 ${esc(pickTxt(H.pick))}</div>${condTable(H, th)}
+    <ol class="why chk"><li>매월 마지막 거래일 종가에 확인, 다음 거래일 시가에 매매.</li><li>점수(1·3·6·12개월 수익률 평균)가 높은 쪽: KODEX 200(069500) 또는 TIGER 미국나스닥100(133690).</li>
+    <li>그쪽을 100% 사려면 ① 점수 &gt; 단기채(214980) ② 200일선 위(나스닥은 나스닥100 지수) ③ KODEX 200이면 시장 폭 ${th}% 이상.</li><li>아니면 단기채 100%. 주문은 직접 해요.</li></ol>
+    <div class="meta">데이터: 네이버 금융 일봉(수정주가), 나스닥100 Yahoo Finance · 계산 ${kst(S.made)}${(S.errors || []).length ? ` · 일부 자료 못 받음 ${S.errors.length}건` : ''}</div></details>`;
+  return installCard() + `<div class="slogan">한 달에 한 번, 한국과 미국 중 <b>잘 달리는 말</b>에 올라타고, 둘 다 지쳐 있으면 <b>쉰다</b>.</div>
+    <div class="card hero ${tone}"><div class="hk">지금 들고 있을 것</div>
+      <div class="hv">${esc(hp[0])}</div><div class="hc">${esc(hp[1])}${H.pick === 'bond' ? '' : ' · 100%'}</div>
+      <div class="hw">${esc(whyHold(H))}</div>
+      <div class="meta">${dd(C.trade_from)} 아침부터 이 상태예요</div></div>
+    <div class="card todo"><div class="hk">할 일</div><div class="tdt">${todo}</div></div>
+    <h2>오늘 다시 따져 보면 (${dd(P.date)} 종가)</h2>
+    ${q1}${q2}${q3}${verdict}${gloss}${hist}${detail}${discLine()}`;
 }
 // ---------- 주도주 로테이션 (v2.0, bt10 '가장 안정적' 규칙) ----------
 let LEAD = null, LEAD_TRIED = false, LEAD_AT = 0;
