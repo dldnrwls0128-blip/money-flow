@@ -310,3 +310,9 @@ html[data-theme=light] .sk::after{background:linear-gradient(90deg,transparent,r
 .secstks{margin:8px 0 2px;display:flex;flex-direction:column;gap:6px}
 .secstk{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;background:var(--card2);border-radius:10px;padding:6px 9px}
 .lsc.sm{font-size:16px;padding:2px 8px;background:var(--card)}.lsc.sm small{font-size:11px}
+/* v3.0 신호 표 */
+.lstat.wait{background:rgba(242,183,5,.16);color:#f2b705}
+.stbl{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px}
+.stbl th,.stbl td{text-align:left;padding:7px 6px;border-bottom:1px solid rgba(148,163,184,.18);vertical-align:top}
+.stbl th{font-weight:700;font-size:12.5px;color:var(--mut,#94a3b8)}
+.stbl tr.best td{background:rgba(49,130,246,.08)}

@@ -1,7 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const app = $('#app');
-let DATA = null, ALL = {}, ALL_UPD = null, TAB = 'lead', Q = '';
+let DATA = null, ALL = {}, ALL_UPD = null, TAB = 'sig', Q = '';
 let LOGOS = new Set();
 fetch('logos/index.json?t=' + Math.floor(Date.now() / 3600000), { cache: 'no-store' }).then(r => r.json()).then(a => { LOGOS = new Set(a); if (DATA) render({ full: true }); }).catch(() => {});
 const LCOL = ['#2563eb', '#16a34a', '#db2777', '#ea580c', '#7c3aed', '#0891b2', '#ca8a04', '#dc2626'];
@@ -157,16 +157,11 @@ function stockCard(code, opt = {}) {
     const rr = (r.p / pos.a - 1) * 100;
     pl = `<div class="pl ${cls(rr)}">내 수익률 ${pct(rr)}${pos.q ? ` · 평가손익 ${(r.p - pos.a) * pos.q >= 0 ? '+' : '−'}${fmt(Math.abs((r.p - pos.a) * pos.q))}원` : ''}<span class="meta"> (평단 ${fmt(pos.a)}원${pos.q ? ' · ' + fmt(pos.q) + '주' : ''})</span></div>`;
   }
-  const s = scOf(code), t = s ? s.t : null, L_ = lvl(t), sg = sigOf(code);
-  const head = `<span class="fstate s-${sg.k}">${sg.t}</span>`;
-  const why = sg.why ? `<div class="whyline">${esc(sg.why)}</div>` : '';
   return `<div class="card">
     <div class="row"><div><div class="name nm tap" data-act="info" data-code="${code}">${logo(code, r.n)}<span>${esc(r.n)} <span class="meta">${code}</span> <span class="ibtn">ⓘ</span></span></div>
-      <div class="meta">${money(r.p)} <span class="${cls(r.c)}">${pct(r.c)}</span>${r.sec ? ' · ' + esc(r.sec) : ''}</div></div>
-      <button class="sbtn c-${L_}" data-fold="${code}" aria-label="점수 구성 펼치기"><span class="score">${t ?? '–'}</span><span class="badge b-${L_}">${lbl(t)}</span><span class="winfo" data-act="method">ⓘ 점수 기준</span></button></div>
-    <div class="bar"><i style="width:${(t || 0) * 10}%;background:${COLOR[L_]}"></i></div>
+      <div class="meta">${money(r.p)} <span class="${cls(r.c)}">${pct(r.c)}</span>${r.sec ? ' · ' + esc(r.sec) : ''}</div></div></div>
     ${opt.tag ? `<div class="tags">${opt.tag}</div>` : ''}
-    ${pl}${holdAdvice(code, r)}${s ? foldBlock(code, head, why + scoreDetail(code)) : `<div class="fold"><div class="fhead">${head}</div></div>${why}`}
+    ${pl}
     ${actions(code, c)}
   </div>`;
 }
@@ -327,8 +322,7 @@ async function openInfo(code) {
   const I = await loadInfo(); const x = (I.s || {})[code], nw = (I.news || {})[code] || [];
   const body = $('#infobody'); if (!body) return;
   const g = (k, v) => `<div class="kv"><span>${k}</span><b>${v ?? '–'}</b></div>`;
-  let h = `<div class="meta" style="margin-bottom:6px">${money(r.p)} <span class="${cls(r.c)}">${pct(r.c)}</span>${r.sec ? ' · 업종 ' + esc(r.sec) : ''}${scOf(code) ? ` · 주도주 점수 <b>${scOf(code).t}</b>` : ''}</div>`;
-  { const sg = sigOf(code); h += `<h3>📈 주도주 점수</h3><div class="hadv s-${sg.k}"><b>${sg.t}</b>${sg.why ? ' — ' + esc(sg.why) : ''}</div>${scoreDetail(code)}${holdAdvice(code, r)}`; }
+  let h = `<div class="meta" style="margin-bottom:6px">${money(r.p)} <span class="${cls(r.c)}">${pct(r.c)}</span>${r.sec ? ' · 업종 ' + esc(r.sec) : ''}</div>`;
   if (nw.length) h += `<div class="news">${nw.map(([t, d, u, o]) => `<a href="${esc(u)}" target="_blank" rel="noopener">📰 ${esc(t)}</a><span class="meta">${esc(o)} · ${ndt(d)}</span>`).join('')}</div>
     <div class="meta">뉴스는 네이버 증권이 이 종목에 연결한 최근 기사예요. 주가가 움직인 이유라고 보장하지 않아요.</div>`;
   if (!x) { h += `<h3>🏢 종목정보</h3><div class="card meta">정보 없음 · 종목정보는 20일 평균 거래대금 30억 이상 종목과 Top·탑픽 종목만 매일 모아요.</div>`; body.innerHTML = h; tidy(body); return; }
@@ -364,14 +358,14 @@ function overseasInfo(o) {
     <div class="meta" style="margin-top:8px">${o.at ? '자료: Yahoo Finance (무료 자료라 시총·재무는 없어요)' : '자료: CoinGecko'}</div>`;
 }
 // ---------- 투자 책임 안내 · 점수 기준 설명 ----------
-const DISC = '본 앱의 주도주 점수·신호는 참고용 정보이며 투자 판단과 그 결과의 책임은 본인에게 있습니다.';
+const DISC = '본 앱의 신호는 공개 시세로 계산한 참고용 정보이며 투자 판단과 그 결과의 책임은 본인에게 있습니다.';
 const discLine = (cls = '') => `<div class="disc ${cls}">⚠️ ${DISC}</div>`;
 function firstDisclaimer() {
   if (localStorage.getItem('mf_disc') === '1' || $('#modal')) return;
   const m = modal(`<div class="sheet-h"><b>시작하기 전에 꼭 읽어 주세요</b></div>
     <div class="discbig">${DISC}</div>
-    <ul class="why"><li>주도주 점수와 매수 신호는 공개 시세로 자동 계산한 <b>근사치</b>예요. 매수·매도 추천이 아니에요.</li>
-      <li>규칙(시장 폭·주도 업종·5종목·−20% 손절·+30% 절반 익절)과 가상 5칸 계좌 결과는 과거 약 3년 자료로 고른 것이라 앞으로도 맞는다는 보장이 없어요.</li>
+    <ul class="why"><li>신호(월 1회 KODEX 200 · TIGER 미국나스닥100 · 단기채 중 하나)는 공개 시세로 자동 계산한 값이에요. 매수·매도 추천이 아니고 앱은 주문하지 않아요.</li>
+      <li>규칙과 과거 시험 결과(2014~2026)는 과거 자료로 고른 것이라 앞으로도 맞는다는 보장이 없어요.</li>
       <li>데이터가 늦거나 틀릴 수 있어요. 중요한 결정 전에는 증권사 앱에서 꼭 확인하세요.</li></ul>
     <button class="bigbtn" style="width:100%;margin-top:12px" id="discok">확인했어요</button>`);
   m.classList.add('sheet');
@@ -508,6 +502,62 @@ function shareHelpCard() {
     <div class="meta" style="margin-top:8px">공유하는 건 앱 주소뿐이에요. 내 종목·평단·계획은 이 폰에만 있고 같이 가지 않아요.</div></div>`;
 }
 // ---------- 화면 ----------
+// ---------- v3.0 하나의 기준: 월 1회 듀얼모멘텀 (KODEX 200 vs TIGER 미국나스닥100 vs 단기채) ----------
+let SIG = null, SIG_TRIED = false, SIG_AT = 0;
+async function loadSig() {
+  SIG_TRIED = true; SIG_AT = Date.now();
+  try { const r = await fetch('signal.json?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) SIG = await r.json(); } catch {}
+  return SIG;
+}
+const SIGN = { k200: 'KODEX 200 (069500)', nq: 'TIGER 미국나스닥100 (133690)', bond: 'KODEX 단기채권PLUS (214980)' };
+const f1 = v => v == null ? '–' : (v > 0 ? '+' : '') + Number(v).toFixed(1) + '%';
+const okx = v => v === true ? '<b class="up">✓</b>' : v === false ? '<b class="dn">✗</b>' : '<span class="meta">?</span>';
+function pickTxt(p) { return p === 'k200' ? 'KODEX 200 100%' : p === 'nq' ? 'TIGER 미국나스닥100 100%' : p === 'bond' ? '단기채 100% (현금 대기)' : '판단 보류 (자료 부족)'; }
+function condTable(x, th) {
+  if (!x) return '<div class="meta">자료 없음</div>';
+  const A = x.assets, br = x.breadth;
+  const row = k => { const a = A[k]; return `<tr${x.best === k ? ' class="best"' : ''}><td><b>${esc(a.name)}</b><div class="meta">${esc(a.code)}${x.best === k ? ' · 점수 1등' : ''}</div></td>
+    <td><b>${f1(a.score)}</b></td><td>${f1(a.r12)}</td><td>${k === 'bond' ? '<span class="meta">–</span>' : `${okx(a.above)}<div class="meta">${a.ma200 ? fmt(a.ma_px, 0) + ' / ' + fmt(a.ma200, 0) : ''}</div>`}</td></tr>`; };
+  const conds = (x.conds || []).map(([n, v]) => `<li>${okx(v)} ${esc(n)}</li>`).join('');
+  return `<table class="stbl"><thead><tr><th>대상</th><th>점수<div class="meta">1·3·6·12개월 평균</div></th><th>12개월</th><th>200일선 위</th></tr></thead>
+    <tbody>${row('k200')}${row('nq')}${row('bond')}</tbody></table>
+    <div class="meta">200일선: KODEX 200은 ETF 종가, 나스닥은 나스닥100 지수(${esc(A.nq.ma_src || '')}) 기준 · 시장 폭 ${br == null ? '<b>자료 없음</b>' : `<b>${br}%</b>`} (기준 ${th}%, KODEX 200을 고를 때만 필요)</div>
+    ${conds ? `<div class="meta" style="margin-top:6px">1등(${esc(SIGN[x.best] || '')})이 사려면:</div><ul class="why chk">${conds}</ul>` : ''}`;
+}
+function viewSig() {
+  const S = SIG;
+  if (!S && SIG_TRIED) return '<div class="card">신호 데이터를 아직 못 불러왔어요. 잠시 뒤 새로고침해 주세요.</div>' + discLine();
+  if (!S) { loadSig().then(() => { if (TAB === 'sig') render(); }); return '<div class="card">신호를 불러오는 중이에요…</div>' + discLine(); }
+  const H = S.holding || {}, P = S.preview || {}, C = S.check || {}, B = S.backtest || {}, th = S.br_th || 45;
+  const cls3 = p => p === 'bond' ? 'wait' : p ? 'on' : '';
+  const same = H.pick === P.pick;
+  return installCard() + `<div class="card lhead"><div class="row"><b>지금 들고 있을 것</b><span class="meta">기준 v3.0 · 월 1회</span></div>
+      <div class="lbig"><span class="lstat ${cls3(H.pick)}">${esc(pickTxt(H.pick))}</span></div>
+      <div class="meta">마지막 점검 <b>${d8(C.last)}</b> 장 마감 → <b>${d8(C.trade_from)}</b> 시가부터 이 상태 유지</div>
+      <div class="nextchk">다음 점검 <b>${d8(C.next)}</b> 장 마감 → <b>${d8(C.next_trade)}</b> 시가에 매매 ${C.is_check_day ? '<span class="tag t-on">오늘 점검일</span>' : ''}</div></div>
+    <h2>오늘 종가 기준 미리보기 (${d8(P.date)})</h2>
+    <div class="card"><div class="row"><b>오늘 판단한다면</b><span class="lstat ${cls3(P.pick)}">${esc(pickTxt(P.pick))}</span></div>
+      <div class="meta hint">매매는 월말 점검일에만 해요. ${same ? '지금 상태와 같아요.' : '점검일까지 이대로면 바뀌어요 — 미리 사고팔지는 않아요.'}</div>
+      ${condTable(P, th)}</div>
+    <h2>지난 점검(${d8(C.last)}) 근거</h2><div class="card">${condTable(H, th)}</div>
+    <h2>규칙 (하나뿐)</h2><div class="card"><ol class="why chk">
+      <li>매월 <b>마지막 거래일 종가</b>에 확인하고, <b>다음 거래일 시가</b>에 매매해요.</li>
+      <li>점수 = 1·3·6·12개월 수익률 평균. <b>KODEX 200(069500)</b>과 <b>TIGER 미국나스닥100(133690)</b> 중 점수가 높은 쪽 하나만 봐요.</li>
+      <li>그 1등을 <b>100%</b> 사려면 셋 다 맞아야 해요: ① 점수가 단기채(KODEX 단기채권PLUS 214980)보다 높음 ② 200일선 위(KODEX 200은 ETF, 나스닥은 나스닥100 지수) ③ KODEX 200이면 시장 폭 ${th}% 이상.</li>
+      <li>하나라도 안 맞으면 <b>단기채 100%</b>로 기다려요. 손절·익절·종목 고르기는 없어요.</li>
+      <li>주문은 직접 해요. 앱은 주문하지 않아요. 시가 부근 지정가로 나눠 넣으면 충분해요.</li></ol></div>
+    <h2>과거 시험 결과</h2><div class="card"><table class="stbl"><thead><tr><th></th><th>연 수익률</th><th>최대 낙폭</th><th>2022~ 검증</th></tr></thead><tbody>
+      <tr class="best"><td><b>이 기준</b></td><td><b>${B.cagr}%</b></td><td>${B.mdd}%</td><td>${B.oos}%</td></tr>
+      <tr><td>KODEX 200 그냥 보유</td><td>${B.k200_cagr}%</td><td>${B.k200_mdd}%</td><td>16.5%</td></tr></tbody></table>
+      <div class="meta">${esc(B.period || '')} · 1,000만원 → 약 ${fmt(B.final_man)}만원 · 매매 연 ${B.trades}회 안팎 · 비용 왕복 0.15% 반영 · 종가 신호 → 다음날 시가 체결 · 2014~2021 학습 ${B.train}%</div>
+      <ul class="why"><li><b>과거 결과일 뿐</b>이에요. 2014~2026년엔 미국 기술주와 2025~26년 코스피가 유난히 강했어요. 앞으로는 이보다 낮게 기대하세요.</li>
+      <li>단기채로 기다리는 몇 달은 수익이 거의 없고, 신호가 늦어 고점에서 −25% 넘게 빠질 수도 있어요.</li></ul></div>
+    <h2>세금</h2><div class="card"><ul class="why"><li>KODEX 200 같은 국내 주식형 ETF는 매매차익 비과세예요.</li>
+      <li>TIGER 미국나스닥100 같은 <b>국내 상장 해외 ETF</b>는 매매차익·분배금에 <b>15.4%</b>(배당소득세)가 붙고 금융소득종합과세에 합산돼요.</li>
+      <li>1년에 몇 번 갈아타니 <b>ISA·연금저축 계좌</b>에서 하면 세금이 훨씬 유리해요.</li></ul></div>
+    <div class="meta hint">데이터: 네이버 금융 일봉(수정주가), 나스닥100 지수 Yahoo Finance, 시장 폭은 유동성 종목 중 60일선 위 비율 · 계산 ${kst(S.made)}${(S.errors || []).length ? ` · 일부 자료 못 받음 ${S.errors.length}건` : ''}</div>
+    ${discLine()}`;
+}
 // ---------- 주도주 로테이션 (v2.0, bt10 '가장 안정적' 규칙) ----------
 let LEAD = null, LEAD_TRIED = false, LEAD_AT = 0;
 async function loadLead() {
@@ -747,13 +797,15 @@ function viewHelp() {
   ${shareHelpCard()}
   <div class="card"><b>화면 테마</b><div class="theme-sel">${[['dark', '다크'], ['light', '라이트'], ['auto', '휴대폰 설정 따르기']].map(([k, n]) => `<button class="chip ${(localStorage.getItem('mf_theme') || 'dark') === k ? 'on' : ''}" data-act="theme" data-v="${k}">${n}</button>`).join('')}</div></div>
   <div class="card">${discLine()}</div>
-  <h2>📈 이 앱의 방법은 하나: 주도주 로테이션</h2>
-  <div class="card">${methodHTML()}</div>
+  <h2>📈 이 앱의 기준은 하나: 월 1회 듀얼모멘텀</h2>
+  <div class="card"><ul class="why"><li>매월 마지막 거래일 종가에 KODEX 200(069500)과 TIGER 미국나스닥100(133690)의 1·3·6·12개월 수익률 평균을 비교해요.</li>
+    <li>높은 쪽이 단기채보다 점수가 높고 200일선 위이며(KODEX 200이면 시장 폭 45% 이상까지) 맞으면 그 ETF 100%, 아니면 단기채(KODEX 단기채권PLUS 214980) 100%.</li>
+    <li>다음 거래일 시가에 직접 주문해요. 예전 주도주 5칸·업종 순위·종목 점수 기준은 v3.0에서 없앴어요.</li></ul></div>
   <div class="card"><b>갱신</b><ul class="why"><li>시세(현재가·등락)는 평일 08:50~15:50 약 10분마다 갱신돼요.</li>
-    <li>주도주 점수·업종 순위·시장 폭·가상 5칸 계좌는 <b>장 마감 뒤 하루 한 번</b> 계산해요 (화면 위 '몇 월 며칠 장 마감 기준' 표시). 장중 가격이 움직여도 점수는 다음 계산 때 바뀌어요.</li>
+    <li>신호 표의 점수·200일선은 <b>장 마감 뒤 종가</b>로 계산해요. 시장 폭은 장 마감 뒤 하루 한 번 계산돼요.</li>
     <li>앱은 1분마다 새 데이터를 확인해요. 초 단위 실시간 시세는 아니에요.</li></ul></div>
   <div class="card"><b>내 종목 저장</b><ul class="why"><li>관심·보유 종목, 평단·수량은 이 폰에만 저장되고 어디에도 올라가지 않아요. 앱 데이터를 지우면 사라져요.</li>
-    <li>평단을 넣으면 보유 카드에 손절선(평단 × 0.80), +30% 절반 익절 선(평단 × 1.30), 유지 조건 안내가 나와요. '절반 익절함' 표시도 이 폰에만 저장돼요.</li><li>가상 5칸 계좌는 서버가 규칙대로 계산한 <b>공용 연습 계좌</b>예요. 내 보유 종목과는 상관없고, 내 정보는 서버로 가지 않아요. 공유는 앱 주소만 (#setup= 링크는 공유하지 마세요).</li></ul></div>`;
+    <li>공유는 앱 주소만 해 주세요 (#setup= 링크는 내 종목이 담겨 있어서 공유하면 안 돼요).</li></ul></div>`;
 }
 
 let FLASH = '';
@@ -781,8 +833,8 @@ function render(opts = {}) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB));
   const y = window.scrollY;
   if (TAB === 'mine') TAB = 'hold';
-  if (TAB === 'home' || TAB === 'buy') TAB = 'lead';
-  app.innerHTML = (TAB === 'lead' ? viewLead() : TAB === 'hold' ? viewHold() : TAB === 'watch' ? viewWatch() : TAB === 'find' ? viewFind() : viewHelp())
+  if (TAB === 'home' || TAB === 'buy' || TAB === 'lead') TAB = 'sig';
+  app.innerHTML = (TAB === 'sig' ? viewSig() : TAB === 'hold' ? viewHold() : TAB === 'watch' ? viewWatch() : TAB === 'find' ? viewFind() : viewHelp())
     + (DATA.errors && DATA.errors.length ? `<div class="card meta">일부 데이터를 못 받았어요: ${DATA.errors.length}건</div>` : '');
   tidy(app);
   window.scrollTo(0, y);
@@ -843,7 +895,7 @@ async function load(manual) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json(); const changed = !DATA || d.updated !== DATA.updated; DATA = d;
     let lchg = false;
-    if (changed || !LEAD || Date.now() - LEAD_AT > 15 * 60e3) { const old = LEAD && LEAD.made; await loadLead(); lchg = !!LEAD && LEAD.made !== old; if (lchg || !SLOTS) await loadSlots(); }
+    if (changed || !SIG || Date.now() - SIG_AT > 15 * 60e3) { const old = SIG && SIG.made; await loadSig(); lchg = !!SIG && SIG.made !== old; }
     if (changed || !ALL_UPD) {
       try { const a = await (await fetch('all.json?t=' + Date.now(), { cache: 'no-store' })).json(); ALL = a.s || {}; ALL_UPD = a.updated; } catch {}
     }
@@ -899,6 +951,7 @@ window.addEventListener('scroll', () => { if (!TIP.hidden) { delete TIP.dataset.
 // ---------- 버전 표시 · 새 버전 안내 ----------
 // 예전 버전 화면(index.html)이 남아 있어도 멈추지 않도록 필요한 요소를 직접 만든다
 const ICO = {
+  sig: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><path d="m14 6 3-3 3 3"/>',
   lead: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><path d="m14 6 3-3 3 3"/>',
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   buy: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
@@ -908,7 +961,7 @@ const ICO = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>'
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
-const NAV = [['lead', '주도주'], ['hold', '보유'], ['watch', '관심'], ['find', '찾기'], ['help', '도움말']]
+const NAV = [['sig', '기준'], ['hold', '보유'], ['watch', '관심'], ['find', '찾기'], ['help', '도움말']]
   .map(([t, n], k) => `<button data-tab="${t}"${k ? '' : ' class="on"'} aria-label="${n}">${ico(t)}<span>${n}</span></button>`).join('');
 function applyTheme() {
   const v = localStorage.getItem('mf_theme') || 'dark'; document.documentElement.dataset.theme = v;

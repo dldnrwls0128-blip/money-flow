@@ -95,6 +95,12 @@ jobs:
         with:
           path: cache/leaders.json
           key: leaders-${{ github.run_id }}
+      # v3.0 기준 신호 (월 1회 듀얼모멘텀). 공개 시세 4개만 받음, 실패해도 배포는 계속
+      - name: signal
+        if: steps.fetch.outputs.ran == 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python3 -u scripts/signal.py
       # 가상 5칸 계좌 상태는 저장소(data/slots.json)에 커밋해 기록이 쌓이게
       - name: save slots
         if: steps.leaders.outputs.slots_changed == 'true'
@@ -114,7 +120,7 @@ jobs:
           git add status/last_daily.txt && git commit -m "status: daily refresh" && git push || true
       - name: site
         if: steps.fetch.outputs.ran == 'true'
-        run: mkdir -p _site && cp -r index.html version.js app.js style.css sw.js manifest.webmanifest data.json all.json icons logos _site/ && (cp info.json _site/ || true) && (cp cache/leaders.json _site/leaders.json || true) && (cp data/slots.json _site/slots.json || true) && (cp replay.json _site/ || true) && touch _site/.nojekyll
+        run: mkdir -p _site && cp -r index.html version.js app.js style.css sw.js manifest.webmanifest data.json all.json icons logos _site/ && (cp info.json _site/ || true) && (cp cache/leaders.json _site/leaders.json || true) && (cp data/slots.json _site/slots.json || true) && (cp replay.json _site/ || true) && (cp signal.json _site/ || true) && touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         if: steps.fetch.outputs.ran == 'true'
         with:
