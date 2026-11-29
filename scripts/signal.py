@@ -88,8 +88,11 @@ def evaluate(day, P, N, BRH):
         out["assets"]["nq"].update(ma200=ma2, ma_src=f"나스닥100 지수 {N[j][0][4:6]}/{N[j][0][6:]} 종가", above=N[j][1] > ma2, ma_px=N[j][1])
     else:
         out["assets"]["nq"].update(ma200=None, ma_src="나스닥100 지수(못 받음)", above=None, ma_px=None)
-    br = BRH.get(day)
-    out["breadth"] = br
+    # 시장 폭: 그날 값, 없으면 그날 이전 가장 최근 값(날짜 함께 기록, 5거래일 넘게 오래되면 사용 안 함)
+    bd = max([d for d in BRH if d <= day], default=None)
+    if bd and sum(1 for r in k if bd < r[0] <= day) > 5: bd = None
+    br = BRH.get(bd) if bd else None
+    out["breadth"] = br; out["breadth_date"] = bd
     A = out["assets"]; bs = A["bond"]["score"]
     cand = [x for x in ("k200", "nq") if A[x]["score"] is not None]
     if not cand or bs is None: out["pick"] = None; return out
@@ -100,6 +103,16 @@ def evaluate(day, P, N, BRH):
     unknown = any(c[1] is None for c in conds)
     out.update(best=best, conds=conds, pick=(best if ok else ("unknown" if unknown else "bond")))
     return out
+
+def sanity(P):
+    """KODEX 200을 KOSPI200 지수(네이버 KPI200)와 비교: 하루 수익률 차이가 3% 넘게 나는 날이 최근 30일에 있으면 경고만 기록."""
+    idx = dict(naver("KPI200", P["k200"][-1][0]))
+    rows = [r for r in P["k200"] if r[0] in idx][-31:]
+    for a, b in zip(rows, rows[1:]):
+        g = (b[1] / a[1]) - (idx[b[0]] / idx[a[0]])
+        if abs(g) > 0.03: ERR.append(f"KODEX200 vs KOSPI200 {b[0]} 하루 차이 {g*100:+.1f}%p")
+    for k, r in P.items():
+        if len(r) < 260: ERR.append(f"{k}: 일봉 {len(r)}개뿐(260 미만)")
 
 def main():
     now = dt.datetime.now(KST); today = now.strftime("%Y%m%d")
@@ -115,6 +128,7 @@ def main():
         ERR.append(f"leaders.json: {e}")
     if not P["k200"]:
         print("signal: no data", ERR); sys.exit(0)
+    sanity(P)
     last = P["k200"][-1][0]; ld = dt.date(int(last[:4]), int(last[4:6]), int(last[6:]))
     # 마지막으로 끝난 월말 점검일
     lc = last_td_of_month(ld.year, ld.month)
@@ -130,7 +144,7 @@ def main():
     cur = evaluate(lcs, P, N, BRH)
     pre = evaluate(last, P, N, BRH)
     lcd = dt.date(int(lcs[:4]), int(lcs[4:6]), int(lcs[6:]))
-    out = dict(version="3.0", rule="후보A 듀얼모멘텀(월 1회)", made=now.isoformat(timespec="seconds"), asof=last,
+    out = dict(version="3.1", rule="후보A 듀얼모멘텀(월 1회)", made=now.isoformat(timespec="seconds"), asof=last,
                check=dict(last=lcs, trade_from=next_td(lcd).strftime("%Y%m%d"), next=nc.strftime("%Y%m%d"), next_trade=next_td(nc).strftime("%Y%m%d"), is_check_day=(last == nc.strftime("%Y%m%d"))),
                holding=cur, preview=pre, br_th=BR_TH, errors=ERR,
                backtest=dict(period="2014-01-02~2026-11-27", cagr=23.4, mdd=-26, oos=35.0, train=16.8, trades=4.9, final_man=15057,

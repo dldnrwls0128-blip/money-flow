@@ -568,7 +568,7 @@ function viewSig() {
   const q2 = qcard(2, `${w ? PLAIN[w][2] : '그쪽'}이 오름세인가?`, aw ? aw.above : null, aw ? `<div class="qbig ${aw.above ? 'up' : 'dn'}">200일 평균선보다 ${dist == null ? '–' : (dist >= 0 ? '+' : '') + dist.toFixed(1) + '%'} ${aw.above ? '위' : '아래'}</div>
     <div class="qa">${aw.above ? '긴 흐름이 위를 향하고 있어요 → 통과.' : '긴 흐름이 아래로 꺾여 있어요 → 쉬기.'}</div>
     <div class="meta">${w === 'nq' ? '미국은 나스닥100 지수로 봐요' : 'KODEX 200 가격으로 봐요'} · 다른 쪽(${w === 'k200' ? '미국' : '한국'}): ${A[w === 'k200' ? 'nq' : 'k200'] && A[w === 'k200' ? 'nq' : 'k200'].above ? '위' : '아래'}</div>` : '<div class="meta">자료 없음</div>');
-  const brT = P.breadth, br = brT ?? H.breadth, brD = brT == null && H.breadth != null ? ` (지난 확인 ${dd(H.date)} 값)` : '', kor = w === 'k200';
+  const brT = P.breadth, br = brT ?? H.breadth, brAt = brT != null ? P.breadth_date : H.date, brD = br != null && brAt && brAt !== P.date ? ` (${dd(brAt)} 값)` : '', kor = w === 'k200';
   const q3 = qcard(3, '(한국일 때) 시장 전체가 같이 오르나?', kor ? (br == null ? null : br >= th) : null,
     `<div class="bg2"><i style="width:${Math.min(100, br || 0)}%" class="${br >= th ? 'on' : 'off'}"></i><b style="left:${th}%"></b><span style="left:${th}%">${th}%</span></div>
      <div class="qa">오르는 종목 비율 <b>${br == null ? '–' : br + '%'}</b>${brD} ${br == null ? '' : br >= th ? `(기준 ${th}% 넘음)` : `(기준 ${th}%에 못 미침)`}</div>
